@@ -16,8 +16,7 @@ create index if not exists photos_year_created_at_idx
 
 alter table public.photos enable row level security;
 
-revoke all on public.photos from public, anon;
-revoke delete on public.photos from authenticated;
+revoke all on public.photos from public, anon, authenticated;
 grant select, insert on public.photos to authenticated;
 
 drop policy if exists "Anyone can view photos" on public.photos;
