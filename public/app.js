@@ -15,7 +15,6 @@ const MIME_EXTENSIONS = {
 const accountToggle = document.querySelector("#account-toggle");
 const accountPanel = document.querySelector("#account-panel");
 const loginForm = document.querySelector("#login-form");
-const signoutButton = document.querySelector("#signout-button");
 const accountStatus = document.querySelector("#account-status");
 const accountHeading = document.querySelector("#account-heading");
 const gallerySection = document.querySelector("#gallery-section");
@@ -63,8 +62,7 @@ function renderAccount() {
   gallerySection.hidden = !signedIn;
   uploadPanel.hidden = !signedIn;
   loginForm.hidden = signedIn;
-  signoutButton.hidden = !signedIn;
-  accountToggle.textContent = signedIn ? (isAdmin ? "Admin account" : "Account") : "Sign in";
+  accountToggle.textContent = signedIn ? "Sign out" : "Sign in";
   accountHeading.textContent = signedIn
     ? (isAdmin ? "Admin account" : "You're signed in")
     : "Sign in to our albums";
@@ -204,10 +202,33 @@ async function deletePhoto(photo, button) {
   await refreshGallery();
 }
 
-accountToggle.addEventListener("click", () => {
+async function signOut() {
+  accountToggle.disabled = true;
+  const { error } = await supabase.auth.signOut();
+  accountToggle.disabled = false;
+  if (error) {
+    accountPanel.hidden = false;
+    setStatus(accountStatus, `Couldn't sign out: ${error.message}`, true);
+    return;
+  }
+
+  currentUser = null;
+  isAdmin = false;
+  gallery.replaceChildren();
+  photoCount.textContent = "";
+  renderAccount();
+  setStatus(accountStatus, "Signed out.");
+}
+
+accountToggle.addEventListener("click", async () => {
+  if (currentUser) {
+    await signOut();
+    return;
+  }
+
   accountPanel.hidden = !accountPanel.hidden;
   if (!accountPanel.hidden) {
-    (currentUser ? signoutButton : document.querySelector("#email")).focus();
+    document.querySelector("#email").focus();
   }
 });
 
@@ -244,23 +265,6 @@ loginForm.addEventListener("submit", async (event) => {
   if (!adminStatusChecked) {
     setStatus(galleryStatus, "Admin permissions couldn't be checked; photo removal is disabled.", true);
   }
-});
-
-signoutButton.addEventListener("click", async () => {
-  signoutButton.disabled = true;
-  const { error } = await supabase.auth.signOut();
-  signoutButton.disabled = false;
-  if (error) {
-    setStatus(accountStatus, `Couldn't sign out: ${error.message}`, true);
-    return;
-  }
-
-  currentUser = null;
-  isAdmin = false;
-  gallery.replaceChildren();
-  photoCount.textContent = "";
-  renderAccount();
-  setStatus(accountStatus, "Signed out.");
 });
 
 uploadForm.addEventListener("submit", async (event) => {
