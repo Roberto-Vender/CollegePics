@@ -25,19 +25,19 @@
         <p class="eyebrow">THE YEARS WE'LL ALWAYS REMEMBER</p>
         <h1>Little moments,<br /><span>all in one place.</span></h1>
         <p class="intro-copy">
-          A shared album for all our college memories. Pick a year and take a look around.
+          Sign in with our shared account to see the albums and add our college memories.
         </p>
       </section>
 
-      <section class="account-panel" id="account-panel" hidden aria-label="Uploader account">
+      <section class="account-panel" id="account-panel" aria-label="Shared album sign-in">
         <div class="account-copy">
-          <p class="eyebrow">FOR OUR UPLOADERS</p>
-          <h2>Sign in to add photos</h2>
-          <p>Only signed-in uploaders can add pictures. Everyone can browse the albums.</p>
+          <p class="eyebrow">PRIVATE PHOTO ALBUM</p>
+          <h2 id="account-heading">Sign in to our albums</h2>
+          <p>Use the shared account email and password. Only signed-in visitors can view or add pictures.</p>
         </div>
         <form id="login-form" class="login-form">
           <label>
-            Email
+            Shared account email
             <input id="email" name="email" type="email" autocomplete="username" required />
           </label>
           <label>
@@ -51,14 +51,14 @@
             />
           </label>
           <button class="button button-dark" type="submit">Sign in</button>
-          <button class="text-button signout-button" id="signout-button" type="button" hidden>
-            Sign out
-          </button>
         </form>
+        <button class="text-button signout-button" id="signout-button" type="button" hidden>
+          Sign out
+        </button>
         <p class="status account-status" id="account-status" role="status" aria-live="polite"></p>
       </section>
 
-      <section class="gallery-section" aria-label="Photo albums">
+      <section class="gallery-section" id="gallery-section" aria-label="Photo albums" hidden>
         <div class="section-heading">
           <div>
             <p class="eyebrow">OUR PHOTO ALBUMS</p>

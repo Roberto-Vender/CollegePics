@@ -16,12 +16,15 @@ create index if not exists photos_year_created_at_idx
 
 alter table public.photos enable row level security;
 
-grant select on public.photos to anon, authenticated;
-grant insert, delete on public.photos to authenticated;
+revoke all on public.photos from public, anon;
+revoke delete on public.photos from authenticated;
+grant select, insert on public.photos to authenticated;
 
 drop policy if exists "Anyone can view photos" on public.photos;
-create policy "Anyone can view photos"
+drop policy if exists "Signed-in users can view photos" on public.photos;
+create policy "Signed-in users can view photos"
   on public.photos for select
+  to authenticated
   using (true);
 
 drop policy if exists "Uploaders can add their photos" on public.photos;
@@ -31,10 +34,6 @@ create policy "Uploaders can add their photos"
   with check (auth.uid() = user_id);
 
 drop policy if exists "Uploaders can remove their photos" on public.photos;
-create policy "Uploaders can remove their photos"
-  on public.photos for delete
-  to authenticated
-  using (auth.uid() = user_id);
 
 insert into storage.buckets (
   id,
@@ -46,7 +45,7 @@ insert into storage.buckets (
 values (
   'college-photos',
   'college-photos',
-  true,
+  false,
   15728640,
   array['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 )
@@ -56,8 +55,10 @@ set public = excluded.public,
     allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "Anyone can view college photos" on storage.objects;
-create policy "Anyone can view college photos"
+drop policy if exists "Signed-in users can view college photos" on storage.objects;
+create policy "Signed-in users can view college photos"
   on storage.objects for select
+  to authenticated
   using (bucket_id = 'college-photos');
 
 drop policy if exists "Uploaders can add their own files" on storage.objects;
@@ -70,10 +71,3 @@ create policy "Uploaders can add their own files"
   );
 
 drop policy if exists "Uploaders can remove their own files" on storage.objects;
-create policy "Uploaders can remove their own files"
-  on storage.objects for delete
-  to authenticated
-  using (
-    bucket_id = 'college-photos'
-    and (storage.foldername(name))[1] = auth.uid()::text
-  );

@@ -17,6 +17,8 @@ const accountPanel = document.querySelector("#account-panel");
 const loginForm = document.querySelector("#login-form");
 const signoutButton = document.querySelector("#signout-button");
 const accountStatus = document.querySelector("#account-status");
+const accountHeading = document.querySelector("#account-heading");
+const gallerySection = document.querySelector("#gallery-section");
 const uploadPanel = document.querySelector("#upload-panel");
 const uploadForm = document.querySelector("#upload-form");
 const uploadStatus = document.querySelector("#upload-status");
@@ -56,10 +58,13 @@ function renderYearTabs() {
 
 function renderAccount() {
   const signedIn = currentUser !== null;
+  accountPanel.hidden = signedIn;
+  gallerySection.hidden = !signedIn;
   uploadPanel.hidden = !signedIn;
   loginForm.hidden = signedIn;
   signoutButton.hidden = !signedIn;
-  accountToggle.textContent = signedIn ? "Uploader signed in" : "Uploader sign in";
+  accountToggle.textContent = signedIn ? "Account" : "Sign in";
+  accountHeading.textContent = signedIn ? "You're signed in" : "Sign in to our albums";
 }
 
 function renderEmptyState() {
@@ -74,12 +79,19 @@ function renderEmptyState() {
   gallery.replaceChildren(empty);
 }
 
-function renderPhoto(photo) {
+async function renderPhoto(photo) {
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(photo.storage_path, 60 * 60);
+  if (error) {
+    throw error;
+  }
+
   const card = document.createElement("article");
   card.className = "photo-card";
 
   const image = document.createElement("img");
-  image.src = supabase.storage.from(BUCKET).getPublicUrl(photo.storage_path).data.publicUrl;
+  image.src = data.signedUrl;
   image.alt = photo.caption || `${photo.year} college memory`;
   image.loading = "lazy";
   image.decoding = "async";
@@ -92,16 +104,6 @@ function renderPhoto(photo) {
     card.append(caption);
   }
 
-  if (currentUser && currentUser.id === photo.user_id) {
-    const deleteButton = document.createElement("button");
-    deleteButton.className = "delete-photo";
-    deleteButton.type = "button";
-    deleteButton.textContent = "Remove";
-    deleteButton.setAttribute("aria-label", "Remove this photo");
-    deleteButton.addEventListener("click", () => deletePhoto(photo, deleteButton));
-    card.append(deleteButton);
-  }
-
   return card;
 }
 
@@ -112,7 +114,7 @@ async function refreshGallery() {
 
   const { data, error } = await supabase
     .from("photos")
-    .select("id, year, storage_path, caption, user_id")
+    .select("id, year, storage_path, caption")
     .eq("year", selectedYear)
     .order("created_at", { ascending: false });
 
@@ -128,38 +130,18 @@ async function refreshGallery() {
     return;
   }
 
-  gallery.append(...photos.map(renderPhoto));
-}
-
-async function deletePhoto(photo, button) {
-  button.disabled = true;
-  setStatus(galleryStatus, "Removing photo…");
-
-  const { error: storageError } = await supabase.storage.from(BUCKET).remove([photo.storage_path]);
-  if (storageError) {
-    button.disabled = false;
-    setStatus(galleryStatus, `Couldn't remove the photo: ${storageError.message}`, true);
-    return;
+  try {
+    gallery.append(...(await Promise.all(photos.map(renderPhoto))));
+  } catch (error) {
+    gallery.replaceChildren();
+    setStatus(galleryStatus, `Couldn't display this album: ${error.message}`, true);
   }
-
-  const { error: recordError } = await supabase.from("photos").delete().eq("id", photo.id);
-  if (recordError) {
-    button.disabled = false;
-    setStatus(
-      galleryStatus,
-      `The image file was removed, but its album record couldn't be deleted: ${recordError.message}`,
-      true,
-    );
-    return;
-  }
-
-  await refreshGallery();
 }
 
 accountToggle.addEventListener("click", () => {
   accountPanel.hidden = !accountPanel.hidden;
   if (!accountPanel.hidden) {
-    document.querySelector("#email").focus();
+    (currentUser ? signoutButton : document.querySelector("#email")).focus();
   }
 });
 
@@ -173,16 +155,17 @@ loginForm.addEventListener("submit", async (event) => {
   setStatus(accountStatus, "Signing in…");
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  submitButton.disabled = false;
   if (error) {
     setStatus(accountStatus, `Couldn't sign in: ${error.message}`, true);
+    submitButton.disabled = false;
     return;
   }
 
   currentUser = data.user;
   renderAccount();
   loginForm.reset();
-  setStatus(accountStatus, "Signed in. You can add photos to this album.");
+  setStatus(accountStatus, "Signed in. You can view and add photos.");
+  submitButton.disabled = false;
   await refreshGallery();
 });
 
@@ -196,9 +179,10 @@ signoutButton.addEventListener("click", async () => {
   }
 
   currentUser = null;
+  gallery.replaceChildren();
+  photoCount.textContent = "";
   renderAccount();
   setStatus(accountStatus, "Signed out.");
-  await refreshGallery();
 });
 
 uploadForm.addEventListener("submit", async (event) => {
@@ -255,13 +239,9 @@ uploadForm.addEventListener("submit", async (event) => {
     });
 
     if (recordError) {
-      const { error: cleanupError } = await supabase.storage.from(BUCKET).remove([storagePath]);
-      const cleanupMessage = cleanupError
-        ? ` The uploaded file also couldn't be cleaned up: ${cleanupError.message}`
-        : "";
       setStatus(
         uploadStatus,
-        `Couldn't save ${file.name} to the album: ${recordError.message}.${cleanupMessage}`,
+        `Couldn't save ${file.name} to the album: ${recordError.message}. Its uploaded file remains in storage; ask the project owner to remove it if needed.`,
         true,
       );
       submitButton.disabled = false;
@@ -278,14 +258,16 @@ uploadForm.addEventListener("submit", async (event) => {
 
 async function start() {
   renderYearTabs();
+  renderAccount();
 
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     setStatus(
-      galleryStatus,
+      accountStatus,
       "Add your Supabase project URL and anon key in public/config.js to connect the gallery.",
       true,
     );
     accountToggle.disabled = true;
+    loginForm.querySelector('button[type="submit"]').disabled = true;
     return;
   }
 
@@ -296,12 +278,19 @@ async function start() {
   }
   currentUser = data.session?.user || null;
   renderAccount();
-  await refreshGallery();
+  if (currentUser) {
+    await refreshGallery();
+  }
 
   supabase.auth.onAuthStateChange((_event, session) => {
     currentUser = session?.user || null;
     renderAccount();
-    refreshGallery();
+    if (currentUser) {
+      refreshGallery();
+    } else {
+      gallery.replaceChildren();
+      photoCount.textContent = "";
+    }
   });
 }
 
