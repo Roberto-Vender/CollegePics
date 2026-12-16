@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A shared place to keep and revisit college memories by year."
+    />
+    <title>College Memories</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="College Memories home">
+        <span class="brand-mark" aria-hidden="true">✳</span>
+        <span>our college story</span>
+      </a>
+      <button class="text-button" id="account-toggle" type="button">Uploader sign in</button>
+    </header>
+
+    <main>
+      <section class="intro">
+        <p class="eyebrow">THE YEARS WE'LL ALWAYS REMEMBER</p>
+        <h1>Little moments,<br /><span>all in one place.</span></h1>
+        <p class="intro-copy">
+          A shared album for all our college memories. Pick a year and take a look around.
+        </p>
+      </section>
+
+      <section class="account-panel" id="account-panel" hidden aria-label="Uploader account">
+        <div class="account-copy">
+          <p class="eyebrow">FOR OUR UPLOADERS</p>
+          <h2>Sign in to add photos</h2>
+          <p>Only signed-in uploaders can add pictures. Everyone can browse the albums.</p>
+        </div>
+        <form id="login-form" class="login-form">
+          <label>
+            Email
+            <input id="email" name="email" type="email" autocomplete="username" required />
+          </label>
+          <label>
+            Password
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </label>
+          <button class="button button-dark" type="submit">Sign in</button>
+          <button class="text-button signout-button" id="signout-button" type="button" hidden>
+            Sign out
+          </button>
+        </form>
+        <p class="status account-status" id="account-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="gallery-section" aria-label="Photo albums">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">OUR PHOTO ALBUMS</p>
+            <h2>Choose a year</h2>
+          </div>
+          <p class="photo-count" id="photo-count"></p>
+        </div>
+
+        <nav class="year-tabs" id="year-tabs" aria-label="Choose a year"></nav>
+
+        <section class="upload-panel" id="upload-panel" hidden aria-label="Add photos">
+          <div class="upload-copy">
+            <p class="eyebrow">ADD TO THE ALBUM</p>
+            <h3>Got some pictures to share?</h3>
+            <p>Choose photos for this year. JPG, PNG, GIF, or WebP, up to 15 MB each.</p>
+          </div>
+          <form id="upload-form" class="upload-form">
+            <label class="file-picker">
+              <span>Choose pictures</span>
+              <input
+                id="photo-files"
+                name="photos"
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                multiple
+                required
+              />
+            </label>
+            <input
+              id="caption"
+              name="caption"
+              class="caption-input"
+              type="text"
+              maxlength="120"
+              placeholder="Optional caption for these photos"
+              aria-label="Optional caption for these photos"
+            />
+            <button class="button button-coral" type="submit">Upload photos</button>
+          </form>
+          <p class="status upload-status" id="upload-status" role="status" aria-live="polite"></p>
+        </section>
+
+        <div class="gallery" id="gallery" aria-live="polite"></div>
+        <p class="status gallery-status" id="gallery-status" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+
+    <footer>
+      <span>Made for the memories we made together.</span>
+      <span>College Memories</span>
+    </footer>
+  </body>
+</html>
