@@ -14,10 +14,24 @@ create table if not exists public.photos (
 create index if not exists photos_year_created_at_idx
   on public.photos (year, created_at desc);
 
+create table if not exists public.photo_admins (
+  user_id uuid primary key references auth.users(id) on delete cascade
+);
+
+alter table public.photo_admins enable row level security;
+revoke all on public.photo_admins from public, anon, authenticated;
+grant select on public.photo_admins to authenticated;
+
+drop policy if exists "Users can check their own admin status" on public.photo_admins;
+create policy "Users can check their own admin status"
+  on public.photo_admins for select
+  to authenticated
+  using (user_id = auth.uid());
+
 alter table public.photos enable row level security;
 
 revoke all on public.photos from public, anon, authenticated;
-grant select, insert on public.photos to authenticated;
+grant select, insert, delete on public.photos to authenticated;
 
 drop policy if exists "Anyone can view photos" on public.photos;
 drop policy if exists "Signed-in users can view photos" on public.photos;
@@ -33,6 +47,17 @@ create policy "Uploaders can add their photos"
   with check (auth.uid() = user_id);
 
 drop policy if exists "Uploaders can remove their photos" on public.photos;
+drop policy if exists "Admins can delete photos" on public.photos;
+create policy "Admins can delete photos"
+  on public.photos for delete
+  to authenticated
+  using (
+    exists (
+      select 1
+      from public.photo_admins
+      where user_id = auth.uid()
+    )
+  );
 
 insert into storage.buckets (
   id,
@@ -70,3 +95,15 @@ create policy "Uploaders can add their own files"
   );
 
 drop policy if exists "Uploaders can remove their own files" on storage.objects;
+drop policy if exists "Admins can remove college photos" on storage.objects;
+create policy "Admins can remove college photos"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'college-photos'
+    and exists (
+      select 1
+      from public.photo_admins
+      where user_id = auth.uid()
+    )
+  );

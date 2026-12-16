@@ -29,6 +29,7 @@ const photoCount = document.querySelector("#photo-count");
 
 let supabase;
 let currentUser = null;
+let isAdmin = false;
 let selectedYear = YEARS[0];
 
 function setStatus(element, message, isError = false) {
@@ -63,8 +64,32 @@ function renderAccount() {
   uploadPanel.hidden = !signedIn;
   loginForm.hidden = signedIn;
   signoutButton.hidden = !signedIn;
-  accountToggle.textContent = signedIn ? "Account" : "Sign in";
-  accountHeading.textContent = signedIn ? "You're signed in" : "Sign in to our albums";
+  accountToggle.textContent = signedIn ? (isAdmin ? "Admin account" : "Account") : "Sign in";
+  accountHeading.textContent = signedIn
+    ? (isAdmin ? "Admin account" : "You're signed in")
+    : "Sign in to our albums";
+}
+
+async function checkAdminStatus() {
+  if (!currentUser) {
+    isAdmin = false;
+    return true;
+  }
+
+  const { data, error } = await supabase
+    .from("photo_admins")
+    .select("user_id")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
+
+  if (error) {
+    isAdmin = false;
+    setStatus(accountStatus, `Couldn't check admin permissions: ${error.message}`, true);
+    return false;
+  }
+
+  isAdmin = Boolean(data);
+  return true;
 }
 
 function renderEmptyState() {
@@ -104,6 +129,16 @@ async function renderPhoto(photo) {
     card.append(caption);
   }
 
+  if (isAdmin) {
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "delete-photo";
+    deleteButton.type = "button";
+    deleteButton.textContent = "Remove";
+    deleteButton.setAttribute("aria-label", "Remove this photo");
+    deleteButton.addEventListener("click", () => deletePhoto(photo, deleteButton));
+    card.append(deleteButton);
+  }
+
   return card;
 }
 
@@ -138,6 +173,37 @@ async function refreshGallery() {
   }
 }
 
+async function deletePhoto(photo, button) {
+  if (!isAdmin || !window.confirm("Remove this photo from the album?")) {
+    return;
+  }
+
+  button.disabled = true;
+  setStatus(galleryStatus, "Removing photo…");
+  const { error: storageError } = await supabase.storage
+    .from(BUCKET)
+    .remove([photo.storage_path]);
+
+  if (storageError) {
+    button.disabled = false;
+    setStatus(galleryStatus, `Couldn't remove the photo file: ${storageError.message}`, true);
+    return;
+  }
+
+  const { error: recordError } = await supabase.from("photos").delete().eq("id", photo.id);
+  if (recordError) {
+    button.disabled = false;
+    setStatus(
+      galleryStatus,
+      `The image file was removed, but its album record couldn't be deleted: ${recordError.message}`,
+      true,
+    );
+    return;
+  }
+
+  await refreshGallery();
+}
+
 accountToggle.addEventListener("click", () => {
   accountPanel.hidden = !accountPanel.hidden;
   if (!accountPanel.hidden) {
@@ -162,11 +228,22 @@ loginForm.addEventListener("submit", async (event) => {
   }
 
   currentUser = data.user;
+  const adminStatusChecked = await checkAdminStatus();
   renderAccount();
   loginForm.reset();
-  setStatus(accountStatus, "Signed in. You can view and add photos.");
+  if (adminStatusChecked) {
+    setStatus(
+      accountStatus,
+      isAdmin
+        ? "Signed in as admin. You can view, add, and remove photos."
+        : "Signed in. You can view and add photos.",
+    );
+  }
   submitButton.disabled = false;
   await refreshGallery();
+  if (!adminStatusChecked) {
+    setStatus(galleryStatus, "Admin permissions couldn't be checked; photo removal is disabled.", true);
+  }
 });
 
 signoutButton.addEventListener("click", async () => {
@@ -179,6 +256,7 @@ signoutButton.addEventListener("click", async () => {
   }
 
   currentUser = null;
+  isAdmin = false;
   gallery.replaceChildren();
   photoCount.textContent = "";
   renderAccount();
@@ -277,21 +355,14 @@ async function start() {
     setStatus(accountStatus, `Couldn't check uploader sign-in: ${error.message}`, true);
   }
   currentUser = data.session?.user || null;
+  const adminStatusChecked = await checkAdminStatus();
   renderAccount();
   if (currentUser) {
     await refreshGallery();
   }
-
-  supabase.auth.onAuthStateChange((_event, session) => {
-    currentUser = session?.user || null;
-    renderAccount();
-    if (currentUser) {
-      refreshGallery();
-    } else {
-      gallery.replaceChildren();
-      photoCount.textContent = "";
-    }
-  });
+  if (currentUser && !adminStatusChecked) {
+    setStatus(galleryStatus, "Admin permissions couldn't be checked; photo removal is disabled.", true);
+  }
 }
 
 start();
