@@ -4,18 +4,10 @@ A private photo gallery with albums for First, Second, Third, and Fourth Year. I
 
 ## Set up the Supabase project
 
-1. In **SQL Editor**, run all of `schema.sql`. Run the latest version again after any changes; this version makes the albums private and adds admin-only photo deletion.
-2. In **Authentication → Users**, create one shared user for your group. Use an email and strong password. Everyone in the group uses those same credentials to view and upload.
-3. Create a second Supabase Auth user for yourself as the admin. It needs a different email from the shared account. Keep its credentials private.
-4. Copy the admin user's **User UID** from **Authentication → Users**. In SQL Editor, run this, replacing the example UUID with the admin user's UID:
-
-   ```sql
-   insert into public.photo_admins (user_id)
-   values ('PASTE-ADMIN-USER-UUID-HERE')
-   on conflict do nothing;
-   ```
-
-   Only a user listed in `photo_admins` can delete photos. The admin can also view and upload.
+1. In **Authentication → Users**, create one shared user for your group. Use an email and strong password. Everyone in the group uses those same credentials to view and upload.
+2. Create a second Supabase Auth user for yourself as the admin. It needs a different email from the shared account. Keep its credentials private.
+3. In **SQL Editor**, run all of `schema.sql`. It makes the albums private and adds admin-only photo deletion. It also grants admin access to the specific UID included in the file; that UID must belong to the admin user you created in step 2.
+4. Run the latest `schema.sql` again after any later schema changes.
 5. In **Project Settings → API**, copy the **Project URL** and **anon/public** (or **publishable**) key into `public/config.js`:
 
    ```js

@@ -18,6 +18,10 @@ create table if not exists public.photo_admins (
   user_id uuid primary key references auth.users(id) on delete cascade
 );
 
+insert into public.photo_admins (user_id)
+values ('e908686f-ecb9-4150-836b-b34bf62d290b')
+on conflict do nothing;
+
 alter table public.photo_admins enable row level security;
 revoke all on public.photo_admins from public, anon, authenticated;
 grant select on public.photo_admins to authenticated;
